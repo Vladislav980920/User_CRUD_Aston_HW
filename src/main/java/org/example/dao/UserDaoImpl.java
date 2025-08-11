@@ -7,6 +7,7 @@ import org.hibernate.Transaction;
 import jakarta.persistence.criteria.CriteriaQuery;
 import java.util.List;
 import java.util.Optional;
+import org.example.exception.UserManagementException;
 
 public class UserDaoImpl implements UserDao {
     @Override
@@ -14,7 +15,7 @@ public class UserDaoImpl implements UserDao {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return Optional.ofNullable(session.get(User.class, id));
         } catch (Exception e) {
-            throw new RuntimeException("Error finding user by id: " + id, e);
+            throw new UserManagementException("Error finding user by id: " + id, e);
         }
     }
 
@@ -25,7 +26,7 @@ public class UserDaoImpl implements UserDao {
             criteria.from(User.class);
             return session.createQuery(criteria).getResultList();
         } catch (Exception e) {
-            throw new RuntimeException("Error finding all users", e);
+            throw new UserManagementException("Error finding all users", e);
         }
     }
 
@@ -38,10 +39,10 @@ public class UserDaoImpl implements UserDao {
             transaction.commit();
             return user;
         } catch (Exception e) {
-            if (transaction != null) {
+            if (transaction != null && transaction.isActive()) {
                 transaction.rollback();
             }
-            throw new RuntimeException("Error saving user", e);
+            throw new UserManagementException("Error saving user", e);
         }
     }
 
@@ -56,7 +57,7 @@ public class UserDaoImpl implements UserDao {
             if (transaction != null) {
                 transaction.rollback();
             }
-            throw new RuntimeException("Error updating user", e);
+            throw new UserManagementException("Error updating user", e);
         }
     }
 
@@ -71,10 +72,10 @@ public class UserDaoImpl implements UserDao {
             }
             transaction.commit();
         } catch (Exception e) {
-            if (transaction != null) {
+            if (transaction != null && transaction.isActive()) {
                 transaction.rollback();
             }
-            throw new RuntimeException("Error deleting user with id: " + id, e);
+            throw new UserManagementException("Error deleting user with id: " + id, e);
         }
     }
 }
