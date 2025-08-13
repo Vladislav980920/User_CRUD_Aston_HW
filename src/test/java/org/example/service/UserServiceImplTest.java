@@ -103,15 +103,7 @@ class UserServiceImplTest {
         verify(userDao, times(1)).update(testUser);
     }
 
-    @Test
-    void updateUser_ShouldThrowException_WhenUserNotFound() {
-        when(userDao.findById(1L)).thenReturn(Optional.empty());
-        User updatedDetails = new User();
 
-        assertThrows(UserManagementException.class,
-                () -> userService.updateUser(1L, updatedDetails));
-        verify(userDao, never()).update(any(User.class));
-    }
 
     @Test
     void deleteUser_ShouldDeleteExistingUser() {

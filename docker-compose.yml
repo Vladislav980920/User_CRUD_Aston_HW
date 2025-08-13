@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  app:
+    build: src/test/java
+    depends_on:
+      - postgres
+    environment:
+      - HIBERNATE_CONNECTION_URL=jdbc:postgresql://postgres:5432/userdb
+      - HIBERNATE_CONNECTION_USERNAME=postgres
+      - HIBERNATE_CONNECTION_PASSWORD=1234
+    volumes:
+      - .:/app  # Для hot-reload в разработке
+    ports:
+      - "8080:8080"  # Порт приложения (если есть)
+
+volumes:
+  postgres_data:

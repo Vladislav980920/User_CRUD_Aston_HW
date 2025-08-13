@@ -1,6 +1,5 @@
 package org.example.util;
 
-import lombok.Getter;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.MetadataSources;
@@ -8,13 +7,12 @@ import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 
 public class HibernateUtil {
-    @Getter
     private static final SessionFactory sessionFactory = buildSessionFactory();
 
     private static SessionFactory buildSessionFactory() {
         try {
             StandardServiceRegistry standardRegistry = new StandardServiceRegistryBuilder()
-                    .configure("hibernate.cfg.xml")
+                    .configure("hibernate.cfg.xml") // Загружаем конфигурацию из файла
                     .build();
 
             Metadata metadata = new MetadataSources(standardRegistry)
@@ -22,13 +20,20 @@ public class HibernateUtil {
                     .build();
 
             return metadata.getSessionFactoryBuilder().build();
-        } catch (Exception ex) {
+
+        } catch (Throwable ex) {
             System.err.println("Initial SessionFactory creation failed." + ex);
             throw new ExceptionInInitializerError(ex);
         }
     }
 
+    public static SessionFactory getSessionFactory() {
+        return sessionFactory;
+    }
+
     public static void shutdown() {
-        getSessionFactory().close();
+        if (sessionFactory != null && !sessionFactory.isClosed()) {
+            sessionFactory.close();
+        }
     }
 }
