@@ -1,98 +1,92 @@
 package org.example.service;
 
-import org.example.dao.UserDao;
-import org.example.exception.UserManagementException;
+import org.example.dto.UserCreateRequest;
+import org.example.dto.UserResponse;
+import org.example.dto.UserUpdateRequest;
+import org.example.exception.UserNotFoundException;
 import org.example.model.User;
-import java.util.List;
-import java.util.Optional;
+import org.example.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Slf4j
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
-    private final UserDao userDao;
-
-    public UserServiceImpl(UserDao userDao) {
-        this.userDao = userDao;
-    }
+    private final UserRepository userRepository;
 
     @Override
-    public User createUser(User user) {
-        validateUser(user);
-        try {
-            return userDao.save(user);
-        } catch (Exception e) {
-            throw new UserManagementException("Failed to create user", e);
+    @Transactional
+    public UserResponse createUser(UserCreateRequest request) {
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new DataIntegrityViolationException("Email already exists");
         }
+
+        User user = User.builder()
+                .name(request.getName())
+                .email(request.getEmail())
+                .age(request.getAge())
+                .build();
+
+        User savedUser = userRepository.save(user);
+        return mapToResponse(savedUser);
     }
 
     @Override
-    public List<User> getAllUsers() {
-        try {
-            return userDao.findAll();
-        } catch (Exception e) {
-            throw new UserManagementException("Failed to retrieve users", e);
+    @Transactional(readOnly = true)
+    public Page<UserResponse> getAllUsers(Pageable pageable) {
+        return userRepository.findAll(pageable)
+                .map(this::mapToResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserResponse getUserById(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + id));
+        return mapToResponse(user);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateUser(Long id, UserUpdateRequest request) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + id));
+
+        if (!request.getEmail().equals(user.getEmail()) &&
+                userRepository.existsByEmail(request.getEmail())) {
+            throw new DataIntegrityViolationException("Email already exists");
         }
+
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        user.setAge(request.getAge());
+
+        User updatedUser = userRepository.save(user);
+        return mapToResponse(updatedUser);
     }
 
     @Override
-    public Optional<User> getUserById(Long id) {
-        try {
-            return userDao.findById(id);
-        } catch (Exception e) {
-            throw new UserManagementException("Failed to retrieve user with id: " + id, e);
-        }
-    }
-
-    @Override
-    public User updateUser(Long id, User userDetails) {
-        validateUser(userDetails);
-
-        return userDao.findById(id)
-                .map(existingUser -> {
-                    existingUser.setName(userDetails.getName());
-                    existingUser.setEmail(userDetails.getEmail());
-                    existingUser.setAge(userDetails.getAge());
-                    try {
-                        userDao.update(existingUser);
-                        return existingUser;
-                    } catch (Exception e) {
-                        throw new UserManagementException("Failed to update user with id: " + id, e);
-                    }
-                })
-                .orElseThrow(() -> new UserManagementException("User not found with id: " + id));
-    }
-
-    @Override
+    @Transactional
     public void deleteUser(Long id) {
-        try {
-            if (userDao.findById(id).isEmpty()) {
-                throw new UserManagementException("User not found with id: " + id);
-            }
-            userDao.delete(id);
-        } catch (Exception e) {
-            throw new UserManagementException("Failed to delete user with id: " + id, e);
+        if (!userRepository.existsById(id)) {
+            throw new UserNotFoundException("User not found with id: " + id);
         }
+        userRepository.deleteById(id);
     }
 
-    private void validateUser(User user) {
-        if (user.getName() == null || user.getName().trim().isEmpty()) {
-            throw new UserManagementException("User name cannot be empty");
-        }
-        if (user.getEmail() == null || user.getEmail().trim().isEmpty()) {
-            throw new UserManagementException("User email cannot be empty");
-        }
-        if (user.getAge() != null && user.getAge() < 0) {
-            throw new UserManagementException("User age cannot be negative");
-        }
-
-        boolean emailExists = false;
-        for (User u : userDao.findAll()) {
-            if (u.getEmail().equalsIgnoreCase(user.getEmail())
-                    && ((user.getId() == null) || !u.getId().equals(user.getId()))) {
-                emailExists = true;
-                break;
-            }
-        }
-        if (emailExists) {
-            throw new UserManagementException("Email already exists");
-        }
+    private UserResponse mapToResponse(User user) {
+        return UserResponse.builder()
+                .id(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .age(user.getAge())
+                .createdAt(user.getCreatedAt())
+                .build();
     }
 }

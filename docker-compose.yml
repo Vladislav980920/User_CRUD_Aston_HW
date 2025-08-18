@@ -13,17 +13,17 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   app:
-    build: src/test/java
+    build: .
     depends_on:
       - postgres
     environment:
-      - HIBERNATE_CONNECTION_URL=jdbc:postgresql://postgres:5432/userdb
-      - HIBERNATE_CONNECTION_USERNAME=postgres
-      - HIBERNATE_CONNECTION_PASSWORD=1234
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/userdb
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=1234
     volumes:
-      - .:/app  # Для hot-reload в разработке
+      - .:/app
     ports:
-      - "8080:8080"  # Порт приложения (если есть)
+      - "8080:8080"
 
 volumes:
   postgres_data:
