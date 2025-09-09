@@ -1,6 +1,51 @@
 version: '3.8'
 
 services:
+  config-server:
+    image: openjdk:17-jdk-slim
+    working_dir: /app
+    volumes:
+      - ./config-server:/app
+    command: java -jar config-server.jar
+    ports:
+      - "8888:8888"
+    environment:
+      - SPRING_PROFILES_ACTIVE=git
+    depends_on:
+      - discovery-server
+
+  discovery-server:
+    image: openjdk:17-jdk-slim
+    working_dir: /app
+    volumes:
+      - ./discovery-server:/app
+    command: java -jar discovery-server.jar
+    ports:
+      - "8761:8761"
+
+  api-gateway:
+    image: openjdk:17-jdk-slim
+    working_dir: /app
+    volumes:
+      - ./api-gateway:/app
+    command: java -jar api-gateway.jar
+    ports:
+      - "8080:8080"
+    depends_on:
+      - discovery-server
+      - user-service
+
+  user-service:
+    build: .
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_CLOUD_CONFIG_URI=http://config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-server:8761/eureka/
+    depends_on:
+      - postgres
+      - config-server
+      - discovery-server
+
   postgres:
     image: postgres:15-alpine
     environment:
@@ -11,19 +56,6 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-
-  app:
-    build: .
-    depends_on:
-      - postgres
-    environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/userdb
-      - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=1234
-    volumes:
-      - .:/app
-    ports:
-      - "8080:8080"
 
 volumes:
   postgres_data:
